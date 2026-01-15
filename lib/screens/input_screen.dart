@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../model/bmi_result.dart';
+import '../model/bmi_history.dart';
+import '../services/storage_service.dart';
 import 'result_screen.dart';
 
 class InputScreen extends StatefulWidget {
@@ -21,10 +23,11 @@ class _InputScreenState extends State<InputScreen> {
     super.dispose();
   }
 
-  void _calculateAndNavigate() {
+  void _calculateAndNavigate() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final height = double.parse(_heightController.text) / 100; // cm → m
+    final heightCm = double.parse(_heightController.text);
+    final height = heightCm / 100; // cm → m
     final weight = double.parse(_weightController.text);
     final bmi = weight / (height * height);
     final roundedBMI = double.parse(bmi.toStringAsFixed(1));
@@ -46,30 +49,45 @@ class _InputScreenState extends State<InputScreen> {
       color = Colors.red;
     }
 
-    final result = BMIResult(bmi: roundedBMI, category: category, color: color, height: height, weight: weight);
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => ResultScreen(result: result),
-      ),
+    final userProfile = await StorageService.getUserProfile();
+    final result = BMIResult(
+      bmi: roundedBMI,
+      category: category,
+      color: color,
+      height: heightCm,
+      weight: weight,
     );
+
+    // Save to history
+    final history = BMIHistory(
+      bmi: roundedBMI,
+      category: category,
+      height: heightCm,
+      weight: weight,
+      date: DateTime.now(),
+      age: userProfile.age,
+      gender: userProfile.gender,
+    );
+    await StorageService.saveBMIHistory(history);
+
+    if (mounted) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => ResultScreen(result: result)),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('SPORTIF'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('SPORTIF'), centerTitle: true),
       body: Padding(
         padding: const EdgeInsets.all(20.0),
         child: Form(
           key: _formKey,
           child: Column(
             children: [
-
               TextFormField(
                 controller: _heightController,
                 keyboardType: TextInputType.number,
@@ -93,7 +111,7 @@ class _InputScreenState extends State<InputScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Weight (kg)',
                   border: OutlineInputBorder(),
-                  
+
                   prefixIcon: Icon(Icons.fitness_center),
                 ),
                 validator: (value) {
@@ -109,7 +127,7 @@ class _InputScreenState extends State<InputScreen> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: _calculateAndNavigate,
-                  
+
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
